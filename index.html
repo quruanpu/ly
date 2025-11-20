@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>批零·领券码🪔</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dom-to-image/2.6.0/dom-to-image.min.js" defer></script>
+    <style>
+        :root {
+            --primary-start: #667eea;
+            --primary-end: #764ba2;
+            --accent-start: #f093fb;
+            --accent-end: #f5576c;
+            --surface: #ffffff;
+            --text-dark: #333333;
+            --text-muted: #666666;
+            --card-radius: 20px;
+            --transition: 0.2s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100dvh;
+            background: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(16px, 5vw, 32px);
+            color: var(--text-dark);
+        }
+
+        body.no-scroll {
+            overflow: hidden;
+        }
+
+        .card {
+            width: min(500px, 100%);
+            background: var(--surface);
+            border-radius: var(--card-radius);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+            padding: clamp(24px, 6vw, 40px);
+            display: flex;
+            flex-direction: column;
+            gap: clamp(16px, 4vw, 24px);
+            animation: fade-in 0.35s ease;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: clamp(22px, 5vw, 28px);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: clamp(12px, 3vw, 14px);
+        }
+
+        .qr-wrapper {
+            background: #f8f9fa;
+            border-radius: 16px;
+            padding: clamp(16px, 4vw, 24px);
+            display: flex;
+            justify-content: center;
+        }
+
+        #qrcode {
+            width: clamp(200px, 60vw, 256px);
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #qrcode canvas,
+        #qrcode img {
+            width: 100% !important;
+            height: 100% !important;
+            border-radius: 12px;
+        }
+
+        .loading {
+            color: #999999;
+            font-size: clamp(12px, 3vw, 14px);
+            text-align: center;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .action-buttons .btn {
+            flex: 0 1 auto;
+            padding: clamp(8px, 2vw, 10px) clamp(16px, 4vw, 20px);
+            font-size: clamp(12px, 2.5vw, 14px);
+        }
+
+        .tip-text {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: clamp(13px, 3.5vw, 15px);
+            font-weight: 500;
+            padding: clamp(8px, 2vw, 12px);
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+
+        .btn {
+            flex: 1 1 140px;
+            padding: clamp(10px, 3vw, 14px);
+            border: none;
+            border-radius: 12px;
+            font-size: clamp(13px, 3vw, 15px);
+            font-weight: 600;
+            cursor: pointer;
+            color: #ffffff;
+            transition: transform var(--transition), box-shadow var(--transition);
+        }
+
+        .btn:focus-visible,
+        .settings-btn:focus-visible {
+            outline: 3px solid rgba(255, 255, 255, 0.6);
+            outline-offset: 2px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.35);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+            box-shadow: 0 12px 30px rgba(240, 147, 251, 0.35);
+        }
+
+        .btn-neutral {
+            flex: 1;
+            background: #e0e0e0;
+            color: var(--text-muted);
+            box-shadow: none;
+        }
+
+        .settings-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: clamp(48px, 12vw, 56px);
+            height: clamp(48px, 12vw, 56px);
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+            color: #ffffff;
+            font-size: clamp(20px, 5vw, 24px);
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: transform var(--transition), box-shadow var(--transition);
+            z-index: 50;
+        }
+
+        .settings-btn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .modal {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: clamp(16px, 5vw, 32px);
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 100;
+        }
+
+        .modal[hidden] {
+            display: none;
+        }
+
+        .modal-content {
+            position: relative;
+            width: min(450px, 100%);
+            background: var(--surface);
+            border-radius: var(--card-radius);
+            padding: clamp(20px, 5vw, 30px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 24px;
+            cursor: pointer;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color var(--transition), color var(--transition);
+        }
+
+        .modal-close:hover {
+            background: #f0f0f0;
+            color: var(--text-dark);
+        }
+
+        .modal-header {
+            font-size: clamp(18px, 4.5vw, 22px);
+            font-weight: 600;
+            margin-bottom: 18px;
+            color: var(--text-dark);
+            padding-right: 30px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: clamp(13px, 3vw, 14px);
+        }
+
+        input {
+            width: 100%;
+            padding: clamp(10px, 3vw, 12px);
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: clamp(14px, 3.5vw, 16px);
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary-start);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            color: #ffffff;
+            padding: clamp(10px, 2.5vw, 12px) clamp(18px, 4vw, 24px);
+            border-radius: 10px;
+            font-size: clamp(12px, 3vw, 14px);
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            text-align: left;
+        }
+
+        .toast.active {
+            opacity: 1;
+        }
+
+        @media (max-width: 520px) {
+            .settings-btn {
+                bottom: 14px;
+                right: 14px;
+            }
+        }
+
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="card" id="qrCard">
+        <header>
+            <h1>💡批零·专属领券码🎉</h1>
+            <p class="subtitle">永久地址！活码更新。</p>
+        </header>
+
+        <div id="qrWrapper" class="qr-wrapper" aria-live="polite" aria-busy="true">
+            <div id="qrcode" role="img" aria-label="二维码">
+                <p id="qrStatus" class="loading">正在加载二维码...</p>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <button id="saveBtn" type="button" class="btn btn-primary">💾 保存</button>
+            <button id="copyBtn" type="button" class="btn btn-secondary">📋 复制</button>
+        </div>
+
+        <a id="tipLink" href="#" target="_blank" rel="noopener noreferrer" class="tip-text">
+            Ps：请截图到相册！药师帮APP扫码。或点此访问🔥
+        </a>
+    </main>
+
+    <button id="settingsToggle" type="button" class="settings-btn" aria-label="设置二维码链接">⚙️</button>
+
+    <section id="settingsModal" class="modal" hidden>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <button type="button" class="modal-close" aria-label="关闭">×</button>
+            <div class="modal-header" id="modalTitle">⚙️ 设置链接</div>
+            <form id="settingsForm">
+                <div class="form-group">
+                    <label for="urlInput">二维码链接</label>
+                    <input
+                        id="urlInput"
+                        type="text"
+                        placeholder="输入任意链接"
+                        autocomplete="off"
+                    />
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="assertive"></div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getDatabase, ref, set, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+        const firebaseConfig = {
+            apiKey: 'AIzaSyB3ioWABsutPeZ9LboagtxLLgo2kyi9Xnw',
+            authDomain: 'zhuye-fb0a6.firebaseapp.com',
+            databaseURL: 'https://zhuye-fb0a6-default-rtdb.asia-southeast1.firebasedatabase.app',
+            projectId: 'zhuye-fb0a6',
+            storageBucket: 'zhuye-fb0a6.firebasestorage.app',
+            messagingSenderId: '5341756226',
+            appId: '1:5341756226:web:1df340a043774db92326db',
+            measurementId: 'G-BG1920BDX0'
+        };
+
+        const DEFAULT_URL = 'https://example.com';
+        const DB_PATH = 'qita/erweima';
+
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+
+        const ui = {
+            qrCard: document.getElementById('qrCard'),
+            qrcode: document.getElementById('qrcode'),
+            qrWrapper: document.getElementById('qrWrapper'),
+            qrStatus: document.getElementById('qrStatus'),
+            settingsToggle: document.getElementById('settingsToggle'),
+            modal: document.getElementById('settingsModal'),
+            modalClose: document.querySelector('.modal-close'),
+            urlInput: document.getElementById('urlInput'),
+            toast: document.getElementById('toast'),
+            form: document.getElementById('settingsForm'),
+            saveBtn: document.getElementById('saveBtn'),
+            copyBtn: document.getElementById('copyBtn'),
+            tipLink: document.getElementById('tipLink')
+        };
+
+        let qrcodeInstance = null;
+        let toastTimer = null;
+        let currentUrl = DEFAULT_URL;
+
+        init();
+
+        function init() {
+            bindEvents();
+            loadQRCode();
+        }
+
+        function bindEvents() {
+            ui.settingsToggle.addEventListener('click', () => toggleModal(true));
+            ui.modalClose.addEventListener('click', () => toggleModal(false));
+
+            ui.form.addEventListener('submit', handleSaveUrl);
+            ui.saveBtn.addEventListener('click', handleSaveCard);
+            ui.copyBtn.addEventListener('click', handleCopyCard);
+        }
+
+        async function loadQRCode() {
+            setQrStatus('正在加载二维码...');
+            try {
+                const snapshot = await get(ref(database, DB_PATH));
+                const url = snapshot.exists() ? snapshot.val() : DEFAULT_URL;
+
+                if (!snapshot.exists()) {
+                    showToast('未找到保存的链接，显示默认二维码');
+                }
+
+                renderQRCode(url);
+            } catch (error) {
+                console.error('加载链接失败:', error);
+                renderQRCode(DEFAULT_URL);
+                showToast('加载失败，显示默认二维码');
+            } finally {
+                setQrStatus('');
+            }
+        }
+
+        // 自动补全URL协议（模拟浏览器地址栏行为）
+        function normalizeUrl(url) {
+            if (!url) return url;
+            
+            // 去除首尾空格
+            url = url.trim();
+            
+            // 如果已经有协议，直接返回
+            if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(url)) {
+                return url;
+            }
+            
+            // 如果是localhost或IP地址，添加http://
+            if (/^(localhost|127\.0\.0\.1|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?/.test(url)) {
+                return 'http://' + url;
+            }
+            
+            // 其他情况添加https://
+            return 'https://' + url;
+        }
+
+        function renderQRCode(url) {
+            // 存储原始URL
+            currentUrl = url;
+            
+            // 标准化URL用于二维码和链接
+            const normalizedUrl = normalizeUrl(url);
+
+            if (!qrcodeInstance) {
+                qrcodeInstance = new QRCode(ui.qrcode, {
+                    text: normalizedUrl,
+                    width: 256,
+                    height: 256,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            } else {
+                qrcodeInstance.clear();
+                qrcodeInstance.makeCode(normalizedUrl);
+            }
+
+            ui.tipLink.href = normalizedUrl;
+            setQrStatus('');
+        }
+
+        function setQrStatus(message) {
+            const hasMessage = Boolean(message);
+            ui.qrStatus.textContent = message;
+            ui.qrStatus.hidden = !hasMessage;
+
+            if (ui.qrWrapper) {
+                ui.qrWrapper.setAttribute('aria-busy', hasMessage ? 'true' : 'false');
+            }
+        }
+
+        async function handleSaveUrl(event) {
+            event.preventDefault();
+            const url = ui.urlInput.value.trim();
+
+            if (!url) {
+                showToast('❌ 请输入链接');
+                ui.urlInput.focus();
+                return;
+            }
+
+            try {
+                // 保存原始输入的URL（不做修改）
+                await set(ref(database, DB_PATH), url);
+                renderQRCode(url);
+                showToast('✅ 链接已保存');
+                toggleModal(false);
+            } catch (error) {
+                console.error('保存失败:', error);
+                showToast('❌ 保存失败，请重试');
+            }
+        }
+
+        // 使用 dom-to-image 的保存功能 - 完美保留渐变色
+        async function handleSaveCard() {
+            try {
+                showToast('⏳ 正在生成图片...');
+                
+                const blob = await domtoimage.toBlob(ui.qrCard, {
+                    quality: 1,
+                    bgcolor: '#ffffff',
+                    width: ui.qrCard.offsetWidth * 3,
+                    height: ui.qrCard.offsetHeight * 3,
+                    style: {
+                        transform: 'scale(3)',
+                        transformOrigin: 'top left',
+                        width: ui.qrCard.offsetWidth + 'px',
+                        height: ui.qrCard.offsetHeight + 'px'
+                    }
+                });
+
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+                link.download = `领券码_${timestamp}.png`;
+                link.href = url;
+                link.click();
+                URL.revokeObjectURL(url);
+                showToast('✅ 图片已保存');
+            } catch (error) {
+                console.error('保存失败:', error);
+                showToast('❌ 保存失败，请重试');
+            }
+        }
+
+        // 使用 dom-to-image 的复制功能 - 完美保留渐变色
+        async function handleCopyCard() {
+            try {
+                showToast('⏳ 正在生成图片...');
+                
+                const blob = await domtoimage.toBlob(ui.qrCard, {
+                    quality: 1,
+                    bgcolor: '#ffffff',
+                    width: ui.qrCard.offsetWidth * 3,
+                    height: ui.qrCard.offsetHeight * 3,
+                    style: {
+                        transform: 'scale(3)',
+                        transformOrigin: 'top left',
+                        width: ui.qrCard.offsetWidth + 'px',
+                        height: ui.qrCard.offsetHeight + 'px'
+                    }
+                });
+
+                try {
+                    await navigator.clipboard.write([
+                        new ClipboardItem({
+                            'image/png': blob
+                        })
+                    ]);
+                    showToast('✅ 已复制到剪贴板');
+                } catch (clipboardError) {
+                    console.error('复制到剪贴板失败:', clipboardError);
+                    showToast('❌ 复制失败，请使用保存功能');
+                }
+            } catch (error) {
+                console.error('复制失败:', error);
+                showToast('❌ 复制失败，请重试');
+            }
+        }
+
+        function toggleModal(shouldOpen) {
+            ui.modal.hidden = !shouldOpen;
+            document.body.classList.toggle('no-scroll', shouldOpen);
+
+            if (shouldOpen) {
+                ui.urlInput.value = currentUrl;
+                ui.urlInput.focus();
+            } else {
+                ui.settingsToggle.focus();
+            }
+        }
+
+        function showToast(message) {
+            ui.toast.textContent = message;
+            ui.toast.classList.add('active');
+            clearTimeout(toastTimer);
+
+            toastTimer = setTimeout(() => {
+                ui.toast.classList.remove('active');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
